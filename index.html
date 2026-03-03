@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Space Defender - Galactic Mission</title>
+    <!-- Tailwind CSS CDN for responsive styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: #020617;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            touch-action: none; /* Prevents accidental scrolling/zoom on mobile */
+            -webkit-user-select: none;
+            user-select: none;
+        }
+        canvas {
+            display: block;
+            touch-action: none;
+        }
+        #ui-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: env(safe-area-inset-top, 20px) 20px env(safe-area-inset-bottom, 20px) 20px;
+            box-sizing: border-box;
+        }
+        .menu-card {
+            pointer-events: auto;
+            background: rgba(15, 23, 42, 0.95);
+            border: 2px solid #38bdf8;
+            border-radius: 1rem;
+            padding: 1.5rem;
+            text-align: center;
+            width: 90%;
+            max-width: 420px;
+            margin: auto;
+            box-shadow: 0 0 30px rgba(56, 189, 248, 0.3);
+            backdrop-filter: blur(12px);
+        }
+        .btn {
+            background: linear-gradient(135deg, #38bdf8 0%, #1d4ed8 100%);
+            color: white;
+            padding: 12px 25px;
+            border-radius: 9999px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: inline-block;
+            margin-top: 1rem;
+            border: none;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            width: 100%;
+        }
+        .btn:active {
+            transform: scale(0.95);
+        }
+        .ship-option {
+            border: 2px solid #334155;
+            border-radius: 0.75rem;
+            padding: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: rgba(30, 41, 59, 0.5);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        .ship-option.selected {
+            border-color: #38bdf8;
+            background: rgba(56, 189, 248, 0.2);
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.4);
+        }
+        .battery-container {
+            display: flex;
+            gap: 4px;
+        }
+        .battery-icon {
+            width: 25px;
+            height: 12px;
+            border: 1.5px solid #38bdf8;
+            border-radius: 2px;
+            position: relative;
+            background: rgba(56, 189, 248, 0.1);
+        }
+        @media (min-width: 768px) {
+            .battery-icon { width: 35px; height: 16px; border-width: 2px; }
+            .battery-container { gap: 8px; }
+        }
+        .battery-icon::after {
+            content: '';
+            position: absolute;
+            right: -4px;
+            top: 2px;
+            width: 2px;
+            height: 4px;
+            background: #38bdf8;
+            border-radius: 0 1px 1px 0;
+        }
+        .battery-level {
+            height: 100%;
+            background: #38bdf8;
+            transition: width 0.3s ease;
+        }
+        .battery-empty {
+            border-color: #475569;
+            background: transparent;
+        }
+        .battery-empty::after { background: #475569; }
+    </style>
+</head>
+<body>
+
+    <!-- UI Overlay: Score, Battery, and Menus -->
+    <div id="ui-overlay">
+        <div class="flex justify-between items-start text-sm sm:text-xl font-bold italic pt-2">
+            <div class="flex flex-col">
+                <div id="score-display" class="drop-shadow-md">SCORE: 0</div>
+                <div id="high-score-display" class="text-[10px] sm:text-xs not-italic text-sky-300">BEST: 0</div>
+            </div>
+            <div class="flex flex-col items-end">
+                <span class="text-[10px] sm:text-xs mb-1 not-italic text-sky-400">POWER CORE</span>
+                <div id="battery-container" class="battery-container"></div>
+            </div>
+        </div>
+
+        <!-- Menu Card: Serves for both Start and Retry -->
+        <div id="game-menu" class="menu-card">
+            <h1 id="menu-title" class="text-2xl sm:text-4xl font-black mb-1 tracking-tighter text-sky-400">SPACE DEFENDER</h1>
+            <p id="menu-high-score" class="text-sky-300 text-[10px] sm:text-xs mb-4 font-bold tracking-widest uppercase">HIGHEST SCORE: 0</p>
+            
+            <p class="text-slate-400 text-[10px] mb-3 uppercase font-bold">Choose Your Starship</p>
+            <div class="grid grid-cols-2 gap-3 mb-4">
+                <div id="ship-blue" class="ship-option selected" onclick="selectShip('blue')">
+                    <div class="h-10 sm:h-12 flex items-center justify-center">
+                        <svg width="24" height="24" viewBox="0 0 50 60">
+                            <path d="M25 5 L10 55 L25 45 L40 55 Z" fill="#38bdf8" />
+                        </svg>
+                    </div>
+                    <p class="text-[9px] sm:text-[10px] mt-1 font-bold text-sky-400">FALCON-X</p>
+                    <p class="text-[7px] text-slate-500 uppercase">Double Shot</p>
+                </div>
+                <div id="ship-red" class="ship-option" onclick="selectShip('red')">
+                    <div class="h-10 sm:h-12 flex items-center justify-center">
+                        <svg width="24" height="24" viewBox="0 0 50 60">
+                            <path d="M25 5 L5 50 L25 40 L45 50 Z" fill="#ef4444" />
+                        </svg>
+                    </div>
+                    <p class="text-[9px] sm:text-[10px] mt-1 font-bold text-red-400">VOID-STRIKER</p>
+                    <p class="text-[7px] text-slate-500 uppercase">Fast Single</p>
+                </div>
+            </div>
+
+            <button class="btn" onclick="startGame()">LAUNCH MISSION</button>
+        </div>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <script>
+        /**
+         * Main Game Logic
+         */
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreEl = document.getElementById('score-display');
+        const highScoreEl = document.getElementById('high-score-display');
+        const menuHighScoreEl = document.getElementById('menu-high-score');
+        const batteryContainer = document.getElementById('battery-container');
+        const gameMenu = document.getElementById('game-menu');
+        const menuTitle = document.getElementById('menu-title');
+
+        // Game State
+        let score = 0;
+        let highScore = localStorage.getItem('spaceShooterHighScore') || 0;
+        let health = 3;
+        let gameActive = false;
+        let selectedShipType = 'blue';
+        let player = { x: 0, y: 0, width: 50, height: 60 };
+        let bullets = [];
+        let enemies = [];
+        let particles = [];
+        let stars = [];
+        let lastEnemyTime = 0;
+        let enemyFrequency = 1500;
+
+        // Ship Specifications
+        const ships = {
+            blue: { color: '#f8fafc', accent: '#38bdf8', cockpit: '#0ea5e9', fireType: 'double', bulletSpeed: 12 },
+            red: { color: '#1e293b', accent: '#ef4444', cockpit: '#991b1b', fireType: 'single', bulletSpeed: 16 }
+        };
+
+        function selectShip(type) {
+            selectedShipType = type;
+            document.getElementById('ship-blue').classList.toggle('selected', type === 'blue');
+            document.getElementById('ship-red').classList.toggle('selected', type === 'red');
+        }
+
+        function refreshHighScores() {
+            highScoreEl.innerText = `BEST: ${highScore}`;
+            menuHighScoreEl.innerText = `HIGHEST SCORE: ${highScore}`;
+        }
+
+        function updateBatteryUI() {
+            batteryContainer.innerHTML = '';
+            for (let i = 0; i < 3; i++) {
+                const battery = document.createElement('div');
+                battery.className = `battery-icon ${i >= health ? 'battery-empty' : ''}`;
+                const level = document.createElement('div');
+                level.className = 'battery-level';
+                level.style.width = i < health ? '100%' : '0%';
+                battery.appendChild(level);
+                batteryContainer.appendChild(battery);
+            }
+        }
+
+        // Screen Responsiveness
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            
+            const scale = canvas.width < 640 ? 0.7 : 1;
+            player.width = 50 * scale;
+            player.height = 60 * scale;
+            
+            if (!gameActive) {
+                player.x = canvas.width / 2;
+                player.y = canvas.height - (canvas.height * 0.15);
+            }
+            
+            // Re-initialize star background
+            stars = [];
+            for(let i = 0; i < 100; i++) {
+                stars.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    size: Math.random() * 2,
+                    speed: 0.5 + Math.random() * 2
+                });
+            }
+        }
+
+        window.addEventListener('resize', resize);
+        window.addEventListener('orientationchange', () => setTimeout(resize, 100));
+        resize();
+
+        // Input Handling (Mouse & Touch)
+        const handleInput = (clientX) => {
+            if (!gameActive) return;
+            player.x = Math.max(player.width/2, Math.min(canvas.width - player.width/2, clientX));
+        };
+
+        window.addEventListener('mousemove', (e) => handleInput(e.clientX));
+        window.addEventListener('touchmove', (e) => {
+            handleInput(e.touches[0].clientX);
+        }, { passive: false });
+
+        window.addEventListener('mousedown', () => fireBullet());
+        window.addEventListener('touchstart', (e) => {
+            if(gameActive) {
+                e.preventDefault();
+                fireBullet();
+            }
+        }, { passive: false });
+
+        function fireBullet() {
+            if (!gameActive) return;
+            const ship = ships[selectedShipType];
+            if (ship.fireType === 'double') {
+                bullets.push({ x: player.x - (player.width * 0.25), y: player.y - 10, speed: ship.bulletSpeed, size: 3, color: ship.accent });
+                bullets.push({ x: player.x + (player.width * 0.25), y: player.y - 10, speed: ship.bulletSpeed, size: 3, color: ship.accent });
+            } else {
+                bullets.push({ x: player.x, y: player.y - 20, speed: ship.bulletSpeed, size: 4, color: ship.accent });
+            }
+        }
+
+        function createEnemy() {
+            const baseSize = canvas.width < 640 ? 25 : 40;
+            const size = baseSize + Math.random() * baseSize;
+            enemies.push({
+                x: Math.random() * (canvas.width - size) + size/2,
+                y: -size,
+                speed: 2 + (score / 300),
+                size: size,
+                rotation: 0,
+                rotSpeed: (Math.random() - 0.5) * 0.05
+            });
+        }
+
+        function createExplosion(x, y, color) {
+            const count = canvas.width < 640 ? 8 : 15;
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x, y,
+                    vx: (Math.random() - 0.5) * 10,
+                    vy: (Math.random() - 0.5) * 10,
+                    life: 1.0,
+                    size: 1 + Math.random() * 3,
+                    color
+                });
+            }
+        }
+
+        function startGame() {
+            score = 0;
+            health = 3;
+            gameActive = true;
+            enemies = [];
+            bullets = [];
+            particles = [];
+            enemyFrequency = 1500;
+            scoreEl.innerText = `SCORE: ${score}`;
+            refreshHighScores();
+            updateBatteryUI();
+            gameMenu.classList.add('hidden');
+            lastEnemyTime = performance.now();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function gameOver() {
+            gameActive = false;
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('spaceShooterHighScore', highScore);
+            }
+            menuTitle.innerText = "MISSION FAILED";
+            menuTitle.classList.remove('text-sky-400');
+            menuTitle.classList.add('text-red-500');
+            document.querySelector('#game-menu .btn').innerText = "TRY AGAIN";
+            refreshHighScores();
+            gameMenu.classList.remove('hidden');
+        }
+
+        // Loop Update & Render
+        function update() {
+            if (!gameActive) return;
+
+            stars.forEach(s => {
+                s.y += s.speed;
+                if(s.y > canvas.height) s.y = -5;
+            });
+
+            if (performance.now() - lastEnemyTime > enemyFrequency) {
+                createEnemy();
+                lastEnemyTime = performance.now();
+                enemyFrequency = Math.max(500, 1500 - (score * 1.2));
+            }
+
+            bullets.forEach((b, i) => {
+                b.y -= b.speed;
+                if (b.y < -20) bullets.splice(i, 1);
+            });
+
+            enemies.forEach((e, i) => {
+                e.y += e.speed;
+                e.rotation += e.rotSpeed;
+
+                const dist = Math.hypot(e.x - player.x, e.y - player.y);
+                if (dist < (e.size/2 + player.width/2)) {
+                    health--;
+                    updateBatteryUI();
+                    createExplosion(e.x, e.y, '#ef4444');
+                    enemies.splice(i, 1);
+                    if (health <= 0) gameOver();
+                }
+
+                if (e.y > canvas.height + e.size) {
+                    enemies.splice(i, 1);
+                    health--;
+                    updateBatteryUI();
+                    if (health <= 0) gameOver();
+                }
+
+                bullets.forEach((b, bi) => {
+                    const bDist = Math.hypot(e.x - b.x, e.y - b.y);
+                    if (bDist < e.size/2 + 10) {
+                        score += 10;
+                        scoreEl.innerText = `SCORE: ${score}`;
+                        createExplosion(e.x, e.y, b.color);
+                        enemies.splice(i, 1);
+                        bullets.splice(bi, 1);
+                    }
+                });
+            });
+
+            particles.forEach((p, i) => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life -= 0.03;
+                if (p.life <= 0) particles.splice(i, 1);
+            });
+        }
+
+        function drawPlayer() {
+            const ship = ships[selectedShipType];
+            const w = player.width;
+            const h = player.height;
+            
+            ctx.save();
+            ctx.translate(player.x, player.y);
+
+            // Engine Flame Effect
+            const flameH = (h * 0.3) + Math.random() * (h * 0.3);
+            const grad = ctx.createLinearGradient(0, h/4, 0, h/4 + flameH);
+            grad.addColorStop(0, ship.accent);
+            grad.addColorStop(1, 'transparent');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.moveTo(-w/6, h/4);
+            ctx.lineTo(0, h/4 + flameH);
+            ctx.lineTo(w/6, h/4);
+            ctx.fill();
+
+            // Ship Body Canvas Drawing
+            ctx.fillStyle = ship.color;
+            ctx.beginPath();
+            if (selectedShipType === 'blue') {
+                ctx.moveTo(0, -h/2);
+                ctx.lineTo(-w/4, -h/12);
+                ctx.lineTo(-w/2, h/4);
+                ctx.lineTo(-w/5, h/6);
+                ctx.lineTo(-w/6, h/3);
+                ctx.lineTo(w/6, h/3);
+                ctx.lineTo(w/5, h/6);
+                ctx.lineTo(w/2, h/4);
+                ctx.lineTo(w/4, -h/12);
+            } else {
+                ctx.moveTo(0, -h/1.5);
+                ctx.lineTo(-w/3, 0);
+                ctx.lineTo(-w/2, h/2.5);
+                ctx.lineTo(-w/10, h/4);
+                ctx.lineTo(-w/6, h/2.5);
+                ctx.lineTo(w/6, h/2.5);
+                ctx.lineTo(w/10, h/4);
+                ctx.lineTo(w/2, h/2.5);
+                ctx.lineTo(w/3, 0);
+            }
+            ctx.closePath();
+            ctx.fill();
+
+            // Cockpit Window
+            ctx.fillStyle = ship.cockpit;
+            ctx.beginPath();
+            ctx.ellipse(0, -h/6, w/10, h/5, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = ship.accent;
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function draw() {
+            ctx.fillStyle = '#020617';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Stars Background
+            ctx.fillStyle = "white";
+            stars.forEach(s => {
+                ctx.globalAlpha = 0.5 + Math.random() * 0.5;
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            ctx.globalAlpha = 1;
+
+            if (gameActive) drawPlayer();
+
+            // Bullets
+            bullets.forEach(b => {
+                ctx.shadowBlur = 8;
+                ctx.shadowColor = b.color;
+                ctx.fillStyle = b.color;
+                ctx.beginPath();
+                ctx.roundRect(b.x - 2, b.y, 4, 15, 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            });
+
+            // Enemies (Asteroids)
+            enemies.forEach(e => {
+                ctx.save();
+                ctx.translate(e.x, e.y);
+                ctx.rotate(e.rotation);
+                ctx.fillStyle = '#334155';
+                ctx.beginPath();
+                for(let j=0; j<8; j++) {
+                    const angle = (j / 8) * Math.PI * 2;
+                    const r = e.size/2 * (0.8 + Math.random() * 0.2);
+                    ctx.lineTo(Math.cos(angle)*r, Math.sin(angle)*r);
+                }
+                ctx.closePath();
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // Particles
+            particles.forEach(p => {
+                ctx.globalAlpha = p.life;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI*2);
+                ctx.fill();
+            });
+            ctx.globalAlpha = 1;
+        }
+
+        function gameLoop() {
+            update();
+            draw();
+            if (gameActive) requestAnimationFrame(gameLoop);
+        }
+
+        // Initialize game environment
+        refreshHighScores();
+        updateBatteryUI();
+        draw();
+    </script>
+</body>
+</html>
